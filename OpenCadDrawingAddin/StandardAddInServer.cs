@@ -887,8 +887,22 @@ namespace OpenCadDrawingAddin
                 oBOM.StructuredViewFirstLevelOnly = false;
                 oBOM.PartsOnlyViewEnabled = true;
 
-                MessageBox.Show(LanguageManager.L("MSG_BOM_SUCCESS"), LanguageManager.L("TITLE_INFO"),
-                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                // [NEW] Kiem tra filename trung nhau trong category 가공품
+                string dupWarning = CheckDuplicateFilenameInGagong(oBOM);
+
+                if (string.IsNullOrEmpty(dupWarning))
+                {
+                    MessageBox.Show(LanguageManager.L("MSG_BOM_SUCCESS"), LanguageManager.L("TITLE_INFO"),
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                else
+                {
+                    MessageBox.Show(
+                        LanguageManager.L("MSG_BOM_SUCCESS")
+                        + "\r\n\r\n⚠️ " + dupWarning,
+                        LanguageManager.L("TITLE_WARNING"),
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
             }
             catch (Exception ex)
             {
@@ -897,6 +911,130 @@ namespace OpenCadDrawingAddin
             }
         }
         private string GenerateClientId(string cmdName) => "{" + this.GetType().GUID.ToString() + "}+" + cmdName;
+
+        // ============================================================
+        // [NEW] Check duplicate filename trong category 가공품 (gia cong pham)
+        // Logic: duyet PartsOnlyView rows, loc category1 == "가공품",
+        // lay filename (khong co extension) va folder chua file.
+        // Neu 2+ row co cung filename nhung khac folder -> duplicate -> canh bao.
+        // Inventor BOM API khong ho tro to mau row truc tiep,
+        // nen ta build danh sach va hien thi trong MessageBox.
+        // ============================================================
+        /// <summary>
+        /// Quet BOM PartsOnly view, loc chi tiet gia cong (Category_1s == "가공품"),
+        /// tim cac filename giong nhau nhung nam o thu muc khac nhau.
+        /// Tra ve chuoi canh bao (moi cap 1 dong), hoac "" neu khong co.
+        /// </summary>
+        /// <summary>
+        /// [NEW] Quet de quy tat ca Occurrences trong Assembly,
+        /// chi giu cac part thuoc category 가공품 (loc qua iProperty "Category_1st"),
+        /// tim nhung filename giong nhau nhung nam o thu muc khac nhau.
+        /// Dung Occurrences thay vi BOMRows vi PartsOnly view co the MERGE
+        /// 2 file cung ten khac folder thanh 1 row (Varies) - se bi bo qua sai.
+        /// </summary>
+        private string CheckDuplicateFilenameInGagong(BOM bom)
+        {
+            var filenameMap = new System.Collections.Generic.Dictionary<string,
+                System.Collections.Generic.List<string>>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                AssemblyComponentDefinition asmCompDef = (AssemblyComponentDefinition)bom.Parent;
+                CollectFromOccurrences(asmCompDef.Occurrences, filenameMap);
+            }
+            catch (Exception ex)
+            {
+                LicenseHelper.WriteLog("CheckDuplicateFilenameInGagong", ex);
+                return "";
+            }
+
+            var sb = new System.Text.StringBuilder();
+            int dupCount = 0;
+            foreach (var kvp in filenameMap)
+            {
+                if (kvp.Value.Count < 2) continue;
+                dupCount++;
+                sb.AppendLine($"• {kvp.Key}");
+            }
+            if (dupCount == 0) return "";
+            return $"Phát hiện {dupCount} part trùng tên ở nhiều folder khác nhau:\r\n" + sb.ToString();
+        }
+
+
+        private void CollectFromOccurrences(
+            ComponentOccurrences occs,
+            System.Collections.Generic.Dictionary<string,
+                System.Collections.Generic.List<string>> filenameMap)
+        {
+            foreach (ComponentOccurrence occ in occs)
+            {
+                try
+                {
+                    if (occ.BOMStructure == BOMStructureEnum.kReferenceBOMStructure)
+                        continue;
+
+                    Document occDoc = (Document)occ.Definition.Document;
+
+                    if (occDoc.DocumentType == DocumentTypeEnum.kAssemblyDocumentObject)
+                    {
+                        var subAsm = (AssemblyDocument)occDoc;
+                        CollectFromOccurrences(subAsm.ComponentDefinition.Occurrences, filenameMap);
+                        continue;
+                    }
+
+                    if (occDoc.DocumentType != DocumentTypeEnum.kPartDocumentObject) continue;
+
+                    // Bo qua hang mua (구매품)
+                    string cat1 = GetDocIPropertyValue(occDoc, "Category_1st") ?? "";
+                    if (cat1.Equals("구매품", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    string fullPath = occDoc.FullFileName;
+                    string fileName = System.IO.Path.GetFileNameWithoutExtension(fullPath);
+                    string folder = (System.IO.Path.GetDirectoryName(fullPath) ?? "").ToLower();
+                    string key = fileName.ToLower();
+
+                    if (!filenameMap.ContainsKey(key))
+                        filenameMap[key] = new System.Collections.Generic.List<string>();
+
+                    bool exists = false;
+                    foreach (string p in filenameMap[key])
+                        if ((System.IO.Path.GetDirectoryName(p) ?? "").ToLower() == folder)
+                        { exists = true; break; }
+
+                    if (!exists) filenameMap[key].Add(fullPath);
+                }
+                catch { }
+            }
+        }
+
+
+        private string GetDocIPropertyValue(Document doc, string propName)
+        {
+            try
+            {
+                foreach (PropertySet ps in doc.PropertySets)
+                {
+                    try
+                    {
+                        Property prop = ps[propName];
+                        if (prop?.Value != null)
+                        {
+                            string val = prop.Value.ToString();
+                            if (!string.IsNullOrEmpty(val)) return val;
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private string GetIPropertyValue(ComponentDefinition compDef, string propName)
+        {
+            try { return GetDocIPropertyValue((Document)compDef.Document, propName); }
+            catch { return null; }
+        }
 
         // ============================================================
         // AboutBoxForm
