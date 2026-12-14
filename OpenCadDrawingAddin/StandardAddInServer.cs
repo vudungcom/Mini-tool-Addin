@@ -608,14 +608,16 @@ namespace OpenCadDrawingAddin
                     string newName = doc.FullFileName.Substring(doc.FullFileName.LastIndexOf("\\") + 1);
                     newName = newName.Substring(0, newName.LastIndexOf("."));
                     doc.DisplayName = newName;
-                    MessageBox.Show(LanguageManager.L("MSG_NAME_UPDATED", newName), LanguageManager.L("TITLE_NAME_UPDATE"),
+                    string pnSummary = RunPartNumberSync(activeDoc);
+                    MessageBox.Show(LanguageManager.L("MSG_NAME_UPDATED", newName) + pnSummary,LanguageManager.L("TITLE_NAME_UPDATE"),
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 else if (activeDoc.DocumentType == DocumentTypeEnum.kAssemblyDocumentObject)
                 {
                     AssemblyDocument adoc = (AssemblyDocument)activeDoc;
                     NameUpdateReplace(adoc.ComponentDefinition.Occurrences);
-                    MessageBox.Show(LanguageManager.L("MSG_NAME_UPDATE_ALL_DONE"), LanguageManager.L("TITLE_NAME_UPDATE"),
+                    string pnSummary = RunPartNumberSync(activeDoc);
+                    MessageBox.Show(LanguageManager.L("MSG_NAME_UPDATE_ALL_DONE") + pnSummary,LanguageManager.L("TITLE_NAME_UPDATE"),
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 else
@@ -628,6 +630,33 @@ namespace OpenCadDrawingAddin
             {
                 LicenseHelper.WriteLog("Error running Name Update", ex);
                 MessageBox.Show(LanguageManager.L("MSG_PROCESSING_ERROR") + ex.Message, LanguageManager.L("TITLE_ERROR"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        /// <summary>
+        /// [NEW v2.4] Dong bo Part Number = ten file (co check out / check in Vault). Tra ve noi dung tom tat.
+        /// </summary>
+        private string RunPartNumberSync(Document doc)
+        {
+            try
+            {
+                var r = PartNumberSyncLogic.Run(m_inventorApplication, doc);
+                var sb = new System.Text.StringBuilder();
+                sb.Append("\n\n").Append(LanguageManager.L("MSG_PN_SUMMARY", r.Updated, r.AlreadyOk));
+                if (r.CheckedOut > 0) sb.Append("\n").Append(LanguageManager.L("MSG_PN_CHECKED_OUT", r.CheckedOut));
+                if (r.Skipped.Count > 0)
+                    sb.Append("\n\n").Append(LanguageManager.L("MSG_PN_SKIPPED", r.Skipped.Count))
+                      .Append("\n - ").Append(string.Join("\n - ", r.Skipped.Count > 15 ? r.Skipped.GetRange(0, 15) : r.Skipped));
+                if (r.Failed.Count > 0)
+                    sb.Append("\n\n").Append(LanguageManager.L("MSG_PN_FAILED", r.Failed.Count))
+                      .Append("\n - ").Append(string.Join("\n - ", r.Failed.Count > 15 ? r.Failed.GetRange(0, 15) : r.Failed));
+                if (r.CheckinNotDone) sb.Append("\n\n").Append(LanguageManager.L("MSG_PN_CHECKIN_PENDING"));
+                return sb.ToString();
+            }
+            catch (Exception ex)
+            {
+                LicenseHelper.WriteLog("Error syncing Part Number", ex);
+                return "\n\n" + LanguageManager.L("MSG_PROCESSING_ERROR") + ex.Message;
             }
         }
 

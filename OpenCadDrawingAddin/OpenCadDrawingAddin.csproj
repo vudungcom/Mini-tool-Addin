@@ -64,6 +64,7 @@
     <Compile Include="Logic\BomCompareLogic.cs" />
     <Compile Include="Logic\IdwAutoCheckLogic.cs" />
     <Compile Include="Logic\XlsxWriter.cs" />
+    <Compile Include="Logic\PartNumberSyncLogic.cs" />
     <Compile Include="StandardAddInServer.cs" />
     <Compile Include="LanguageManager.cs" />
     <Compile Include="SettingsForm.cs">

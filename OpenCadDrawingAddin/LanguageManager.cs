@@ -126,6 +126,11 @@ namespace OpenCadDrawingAddin
                     ["MSG_NAME_UPDATED"] = "Name updated: {0}",
                     ["MSG_NAME_UPDATE_ALL_DONE"] = "Name update completed for all occurrences.",
                     ["MSG_NAME_UPDATE_UNSUPPORTED"] = "Name Update only supports Part or Assembly documents.",
+                    ["MSG_PN_SUMMARY"] = "Part Number updated to file name: {0} file(s). Already correct: {1}.",
+                    ["MSG_PN_CHECKED_OUT"] = "Checked out from Vault: {0} file(s) (checked back in after saving).",
+                    ["MSG_PN_SKIPPED"] = "Skipped {0} read-only file(s) (could not check out from Vault):",
+                    ["MSG_PN_FAILED"] = "Failed to save {0} file(s):",
+                    ["MSG_PN_CHECKIN_PENDING"] = "Some files are still checked out. Please check them in to Vault manually.",
 
                     // === SAVE IDW ===
                     ["TITLE_SAVE_IDW"] = "Save IDW",
@@ -342,6 +347,11 @@ namespace OpenCadDrawingAddin
                     ["MSG_NAME_UPDATED"] = "Đã cập nhật tên: {0}",
                     ["MSG_NAME_UPDATE_ALL_DONE"] = "Đã cập nhật tên tất cả occurrences.",
                     ["MSG_NAME_UPDATE_UNSUPPORTED"] = "Name Update chỉ hỗ trợ tài liệu Part hoặc Assembly.",
+                    ["MSG_PN_SUMMARY"] = "Đã cập nhật Part Number theo tên file: {0} file. Đã đúng sẵn: {1}.",
+                    ["MSG_PN_CHECKED_OUT"] = "Đã check out từ Vault: {0} file (check in lại sau khi lưu).",
+                    ["MSG_PN_SKIPPED"] = "Bỏ qua {0} file read-only (không check out được từ Vault):",
+                    ["MSG_PN_FAILED"] = "Lỗi khi lưu {0} file:",
+                    ["MSG_PN_CHECKIN_PENDING"] = "Vẫn còn file đang check out, vui lòng check in vào Vault thủ công.",
 
                     // === SAVE IDW ===
                     ["TITLE_SAVE_IDW"] = "Lưu IDW",
